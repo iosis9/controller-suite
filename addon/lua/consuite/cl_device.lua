@@ -45,11 +45,20 @@ local function restoreJoystick()
     RunConsoleCommand( "joystick", "1" )
 end
 
+-- Steam Input adds a virtual copy of each pad, without DualSense features. It is used only when there is no real pad.
+local function withoutCopies( found )
+    local real = {}
+    for _, pad in ipairs( found ) do
+        if not pad.steam_virtual then table.insert( real, pad ) end
+    end
+    return #real > 0 and real or found
+end
+
 local function scan()
     local old = {}
     for _, pad in ipairs( pads ) do old[pad.slot] = pad end
 
-    pads = consuite.GetPads()
+    pads = withoutCopies( consuite.GetPads() )
     local currentSlot = current and current.slot
     current = nil
     for _, pad in ipairs( pads ) do

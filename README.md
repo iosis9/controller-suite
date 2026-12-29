@@ -12,7 +12,7 @@ Controller support for Garry's Mod: a Lua addon and a client binary module built
 - DualSense: adaptive triggers, and haptics made from the game's own sounds
 - Xbox One / Series: impulse triggers using the same weapon profiles as the adaptive triggers: pull resistance buzz, per-shot kicks, auto fire ramp and stronger feedback as the clip empties (tested on an Xbox Series X over USB)
 
-Aim assist, weapon bases and vehicles are not done yet. See [docs/roadmap.md](docs/roadmap.md).
+Aim assist, vehicles and weapon bases other than MW Base are not done yet. See [docs/roadmap.md](docs/roadmap.md).
 
 ## Requirements
 

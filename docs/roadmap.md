@@ -71,6 +71,11 @@ An adapter defines: match function, aim fraction, action map, trigger profile, s
 
 Order: M9K, ARC9 (including a `sinput` shim), TacRP, ArcCW, MWB, Sandstorm, CW 2.0.
 
+MW Base:
+
+- Preset applied automatically while one of its guns is held, including `+attack3`.
+- Tactical sprint only on a double tap of the run button, for guns that have it. First check whether MW Base allows that.
+
 ### Vehicles
 
 Analog axes go to the server as unreliable net messages: 8 bit values, on change, at most about 30 per second. The server checks the driver and clamps values. Axes return to zero when messages stop.
@@ -92,6 +97,6 @@ Feedback: brake resistance, engine vibration, gear shifts, wheel slip.
 | Risk | Mitigation |
 |---|---|
 | Mouse button injection needs window focus | Usercmd bits for weapons; `SendInput` only for addons that read button codes |
-| Steam Input hides the DualSense | Detected, with a message in the settings |
+| Steam Input hides the DualSense | Detected, with a message in the settings. Steam's copy is ignored while the real pad is there |
 | Addon updates break adapters | Each adapter checks that its functions exist and turns itself off if not |
 | Servers without the addon | Not supported; client Lua does not run there |
