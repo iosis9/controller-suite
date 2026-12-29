@@ -10,6 +10,8 @@ bool PadsInit()
     SDL_SetMainReady();
     SDL_SetHint( SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1" );
     SDL_SetHint( SDL_HINT_JOYSTICK_ENHANCED_REPORTS, "1" );
+    // SDL's default XInput driver on Windows has no impulse trigger support; RawInput correlates with WGI for it.
+    SDL_SetHint( SDL_HINT_JOYSTICK_RAWINPUT, "1" );
     return SDL_Init( SDL_INIT_GAMEPAD );
 }
 

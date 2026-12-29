@@ -84,6 +84,12 @@ local TABS = {
         header( "Touchpad" ),
         slider( "Menu cursor speed", vars.touch_speed, 0.1, 1 ),
     } },
+    { name = "Xbox", impulse = true, rows = {
+        header( "Impulse triggers" ),
+        slider( "Strength", vars.trigger_rumble, 0.05, 2 ),
+        { kind = "run", name = "Test left trigger", run = function() ConSuite.PulseTrigger( "lt", 1, 0.6 ) end },
+        { kind = "run", name = "Test right trigger", run = function() ConSuite.PulseTrigger( "rt", 1, 0.6 ) end },
+    } },
 }
 
 local function rows() return TABS[tab].rows end
@@ -360,8 +366,8 @@ local function paint( _, w, h )
     end
     if picker then paintPicker( margin, top, listWidth, height ) else paintRows( margin, top, listWidth, height ) end
 
-    local haptics = TABS[tab].haptics and ConSuite.HapticsStatus()
-    local status = ( ConSuite.StatusText() .. ( haptics and "\n" .. haptics or "" ) ):gsub( "\n", ". " )
+    local extra = TABS[tab].haptics and ConSuite.HapticsStatus() or TABS[tab].impulse and ConSuite.ImpulseStatus()
+    local status = ( ConSuite.StatusText() .. ( extra and "\n" .. extra or "" ) ):gsub( "\n", ". " )
     if pad then
         style.Hints( { { face = "bottom", text = "Select" }, { face = "left", text = "Default" }, { face = "right", text = picker and "Back" or "Close" } }, status )
     else

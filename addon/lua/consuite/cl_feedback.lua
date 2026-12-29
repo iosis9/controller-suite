@@ -1,5 +1,6 @@
--- ConSuite.PlayEffect( name, scale, pos ) starts an effect, as audio haptics or as rumble. Rumble also stands in while
--- the audio device is missing. With rumble, the strongest effect playing sets each motor.
+-- ConSuite.PlayEffect( name, scale, pos, trigger ) starts an effect, as audio haptics or as rumble. Rumble also
+-- stands in while the audio device is missing. With rumble, the strongest effect playing sets each motor.
+-- `trigger` is "lt", "rt" or "both": also pulse that trigger's impulse motor on an Xbox pad.
 
 local SEND_INTERVAL = 0.025
 local SEND_LENGTH = 150      -- ms; the motors stop by themselves if updates stop, as in a paused game
@@ -51,12 +52,15 @@ ConSuite.Effects = {
 local playing = {}
 local nextSend, sending = 0, false
 
-function ConSuite.PlayEffect( name, scale, pos )
+function ConSuite.PlayEffect( name, scale, pos, trigger )
     if not ConSuite.FeedbackWanted() or not name or ConSuite.cvars.feedback:GetInt() == 0 then return end
     -- Never both: rumble commands take the actuators away from the audio.
     if ConSuite.HapticsActive() then return ConSuite.PlayHaptic( name, scale, pos ) end
     local effect = ConSuite.Effects[name]
     if not effect then return end
+    if trigger and ConSuite.PulseTrigger then
+        ConSuite.PulseTrigger( trigger, math.max( effect.low, effect.high ) * math.Clamp( scale or 1, 0, 1 ), math.max( effect.time, 0.12 ), true )
+    end
     table.insert( playing, { effect = effect, scale = math.Clamp( scale or 1, 0, 1 ), start = RealTime() } )
     nextSend = 0
 end
@@ -151,10 +155,32 @@ local function isOneRound( weapon )
     return weapon:GetMaxClip1() == 1 or weapon:GetClass() == "weapon_rpg"
 end
 
-local function fireOneRound( effects )
+local function actionTrigger( action )
+    local function bound( id )
+        return GetConVar( "consuite_tap_" .. id ):GetString() == action
+            or GetConVar( "consuite_hold_" .. id ):GetString() == action
+    end
+    local left, right = bound( "lt" ), bound( "rt" )
+    if left and right then return "both" end
+    if left then return "lt" end
+    if right then return "rt" end
+end
+
+ConSuite.TriggerForAction = actionTrigger
+
+local function heldTrigger()
+    local state = ConSuite.Update()
+    local left = bit.band( state.buttons, ConSuite.ButtonBits.lt ) ~= 0
+    local right = bit.band( state.buttons, ConSuite.ButtonBits.rt ) ~= 0
+    if left and right then return "both" end
+    if left then return "lt" end
+    if right then return "rt" end
+end
+
+local function fireOneRound( effects, trigger )
     if RealTime() - lastOneRound < ONE_ROUND_LOCKOUT then return end
     lastOneRound = RealTime()
-    ConSuite.PlayEffect( effects.fire )
+    ConSuite.PlayEffect( effects.fire, nil, nil, trigger )
 end
 
 -- Reload sounds by view model activity: share of the animation at which each starts, sound script name.
@@ -251,19 +277,28 @@ local function watchWeapon()
     if last.weapon == weapon then
         local used = last.ammo - ammo
         local oneRound = isOneRound( weapon )
+        local primary, secondary = actionTrigger( "attack" ), actionTrigger( "attack2" )
         if used > 0 then
-            if oneRound then fireOneRound( effects ) else ConSuite.PlayEffect( used > 1 and effects.double or effects.fire ) end
+            if oneRound then
+                fireOneRound( effects, primary )
+            else
+                local double = used > 1 and effects.double
+                local trigger = primary
+                if double then trigger = primary and secondary and "both" or primary or secondary end
+                ConSuite.PlayEffect( double or effects.fire, nil, nil, trigger )
+            end
         end
-        if alt < last.alt then ConSuite.PlayEffect( effects.alt ) end
+        if alt < last.alt then ConSuite.PlayEffect( effects.alt, nil, nil, secondary ) end
         -- A repeated animation starts over; the cycle also wavers slightly near its end.
         if sequence ~= last.sequence or cycle < last.cycle and cycle < 0.5 then
             local activity = IsValid( model ) and model:GetSequenceActivity( sequence ) or -1
             startReload( weapon, activity )
             local kind = ACTIVITIES[activity]
+            local trigger = kind == "shoot" and ( heldTrigger() or primary ) or primary
             if oneRound and kind == "shoot" then
-                fireOneRound( effects )
+                fireOneRound( effects, trigger )
             elseif kind then
-                ConSuite.PlayEffect( effects[kind] )
+                ConSuite.PlayEffect( effects[kind], nil, nil, trigger )
             end
         end
         updateReload( cycle )

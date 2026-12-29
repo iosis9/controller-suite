@@ -88,7 +88,7 @@ static int GetPads( lua_State* L )
         Slot* slot = PadAt( i );
         if ( !slot ) continue;
         const SDL_JoystickConnectionState state = SDL_GetGamepadConnectionState( slot->pad );
-        lua_createtable( L, 0, 6 );
+        lua_createtable( L, 0, 7 );
         SetNumber( L, "slot", i );
         SetString( L, "name", SDL_GetGamepadName( slot->pad ) );
         SetString( L, "type", SDL_GetGamepadStringForType( SDL_GetGamepadType( slot->pad ) ) );
@@ -97,6 +97,8 @@ static int GetPads( lua_State* L )
                                                                              : "unknown" );
         SetBool( L, "steam_virtual", SDL_GetGamepadSteamHandle( slot->pad ) != 0 );
         SetNumber( L, "touchpads", SDL_GetNumGamepadTouchpads( slot->pad ) );
+        SetBool( L, "trigger_rumble", SDL_GetBooleanProperty( SDL_GetGamepadProperties( slot->pad ),
+            SDL_PROP_GAMEPAD_CAP_TRIGGER_RUMBLE_BOOLEAN, false ) );
         lua_rawseti( L, -2, ++n );
     }
     return 1;
@@ -152,6 +154,18 @@ static int Rumble( lua_State* L )
     const double low = luaL_checknumber( L, 2 ), high = luaL_checknumber( L, 3 );
     const auto motor = []( double v ) { return Uint16( ( v < 0 ? 0 : v > 1 ? 1 : v ) * 65535 ); };
     return Result( L, SDL_RumbleGamepad( slot->pad, motor( low ), motor( high ), Uint32( CheckInt( L, 4 ) ) ), SDL_GetError() );
+}
+
+// RumbleTriggers( slot, left, right, duration_ms )
+static int RumbleTriggers( lua_State* L )
+{
+    Slot* slot = CheckPad( L );
+    if ( !slot ) return Result( L, false, "no pad" );
+    const double left = luaL_checknumber( L, 2 ), right = luaL_checknumber( L, 3 );
+    const auto motor = []( double v ) { return Uint16( ( v < 0 ? 0 : v > 1 ? 1 : v ) * 65535 ); };
+    double duration = luaL_optnumber( L, 4, 0 );
+    if ( duration < 0 ) duration = 0;
+    return Result( L, SDL_RumbleGamepadTriggers( slot->pad, motor( left ), motor( right ), Uint32( duration ) ), SDL_GetError() );
 }
 
 // SetTrigger( slot, right, mode, a, b, c )
@@ -348,7 +362,7 @@ extern "C" __declspec( dllexport ) int gmod13_open( lua_State* L )
 
     const struct { const char* name; lua_CFunction fn; } functions[] = {
         { "Poll", Poll }, { "GetPads", GetPads }, { "GetState", GetState }, { "GetTouch", GetTouch },
-        { "Rumble", Rumble }, { "SetTrigger", SetTrigger }, { "SetLED", SetLED },
+        { "Rumble", Rumble }, { "RumbleTriggers", RumbleTriggers }, { "SetTrigger", SetTrigger }, { "SetLED", SetLED },
         { "StartHaptics", StartHaptics }, { "StopHaptics", StopHaptics }, { "PlayTone", PlayTone },
         { "HapticStats", HapticStats }, { "InjectButton", Inject },
         { "StartAudio", StartAudio }, { "StopAudio", StopAudio }, { "AudioState", AudioState },
@@ -356,7 +370,7 @@ extern "C" __declspec( dllexport ) int gmod13_open( lua_State* L )
         { "AddClip", AddClip }, { "PlayClip", PlayClip }, { "AdjustClip", AdjustClip },
         { "GetCursor", GetCursorPosition }, { "SetCursor", SetCursorPosition }, { "InjectWheel", Wheel },
     };
-    lua_createtable( L, 0, 26 );
+    lua_createtable( L, 0, 27 );
     for ( const auto& f : functions ) {
         lua_pushcclosure( L, f.fn, 0 );
         lua_setfield( L, -2, f.name );

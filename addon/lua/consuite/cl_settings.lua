@@ -27,6 +27,7 @@ ConSuite.cvars = {
     footsteps = cvar( "footsteps", "0.5", "Strength of the player's own footsteps, 0 turns them off", 0, 1 ),
     haptic_lowpass = cvar( "haptic_lowpass", "160", "Audio haptics low-pass for shots, Hz. Explosions use 40 Hz more, the SMG 90, the pistol 140", 60, 400 ),
     triggers = cvar( "triggers", "1", "Adaptive trigger resistance, 0 turns it off", 0, 1 ),
+    trigger_rumble = cvar( "trigger_rumble", "1", "Xbox impulse trigger strength, 0 turns it off", 0, 1 ),
     rumble = cvar( "rumble", "1", "Rumble strength", 0, 1 ),
     touch_speed = cvar( "touch_speed", "1", "Menu cursor speed for the touchpad", 0.1, 5 ),
 }

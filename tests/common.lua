@@ -58,7 +58,7 @@ local fingers = { {}, {} } -- { down, x, y }, positions 0..1
 local pad = { lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0, buttons = 0 }
 local function simulate()
     consuite.Poll = function() return 1 end
-    consuite.GetPads = function() return { { slot = 1, name = "Simulated", type = "xbox360", transport = "wired", steam_virtual = false, touchpads = 1 } } end
+    consuite.GetPads = function() return { { slot = 1, name = "Simulated", type = "xbox360", transport = "wired", steam_virtual = false, touchpads = 1, trigger_rumble = false } } end
     consuite.GetTouch = function( _, i ) local f = fingers[i + 1] return f.down or false, f.x or 0, f.y or 0 end
     consuite.GetState = function( _, out ) for k, v in pairs( pad ) do out[k] = v end return true end
 end

@@ -101,7 +101,7 @@ net.Receive( "consuite_gravity", function()
     local event = net.ReadUInt( 2 )
     if event == PICKED_UP then
         heldSince = RealTime()
-        ConSuite.PlayEffect( "gravity_pickup" )
+        ConSuite.PlayEffect( "gravity_pickup", nil, nil, ConSuite.TriggerForAction( "attack2" ) )
     elseif event == FAILED then
         ConSuite.PlayEffect( "gravity_fail" )
     else

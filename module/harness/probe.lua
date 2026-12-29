@@ -8,7 +8,7 @@ end
 local pads = consuite.GetPads()
 print( "pads", #pads )
 for _, p in ipairs( pads ) do
-    print( p.slot, p.name, p.type, p.transport, "steam_virtual=" .. tostring( p.steam_virtual ), "touchpads=" .. p.touchpads )
+    print( p.slot, p.name, p.type, p.transport, "steam_virtual=" .. tostring( p.steam_virtual ), "touchpads=" .. p.touchpads, "trigger_rumble=" .. tostring( p.trigger_rumble ) )
 end
 
 local s = {}
@@ -20,4 +20,4 @@ for _ = 1, #pads > 0 and 6 or 0 do
     end
     sleep( 250 )
 end
-print( "bad slot", consuite.GetState( 99, s ), consuite.Rumble( 99, 1, 1, 10 ) )
+print( "bad slot", consuite.GetState( 99, s ), consuite.Rumble( 99, 1, 1, 10 ), consuite.RumbleTriggers( 99, 1, 1, 10 ) )
