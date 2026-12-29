@@ -1,35 +1,36 @@
 # Controller Suite
 
-Controller support for Garry's Mod: a Lua addon and a client binary module built on SDL3. Work in progress.
+This project uses AI generated code.
+
+Controller support for Garry's Mod through Lua and a C++ module
 
 ## Features
 
-- Xbox, DualSense and other pads that SDL supports
-- Movement, look, remappable buttons with separate press and hold actions, presets
-- Weapon wheel, controller spawn menu, menu cursor (right stick or touchpad), D-pad navigation in menus
+- SDL
+- Remappable buttons with separate press/hold actions and presets
+- Preliminary weapon wheel, controller friendly spawn menu, cursor control (right stick or touchpad) and D-pad navigation
 - Physgun and toolgun controls
-- Rumble for weapons, explosions, pickups, hits on you, thumpers and heavy NPCs
-- DualSense: adaptive triggers, and haptics made from the game's own sounds
-- Xbox One / Series: impulse triggers using the same weapon profiles as the adaptive triggers: pull resistance buzz, per-shot kicks, auto fire ramp and stronger feedback as the clip empties (tested on an Xbox Series X over USB)
+- Standard rumble for all gamepads, haptic feedback for DualSense
+- Adaptive triggers for DualSense and Impulse Triggers for Xbox One/Series
 
-Aim assist, vehicles and weapon bases other than MW Base are not done yet. See [docs/roadmap.md](docs/roadmap.md).
+See the [roadmap](docs/roadmap.md) for planned features.
 
 ## Requirements
 
 - Windows, 64-bit Garry's Mod
-- [Advanced Toolgun [Hotbar]](https://steamcommunity.com/sharedfiles/filedetails/?id=2806571951) for the tool list
-- Audio haptics: a DualSense connected by USB, or software that emulates a wired one, such as DSX
-- Impulse triggers: an Xbox One or Series controller, tested on an Xbox Series X over USB. Xbox 360 pads have no impulse triggers.
-
-On multiplayer servers, the addon has to be installed on the server too.
+- [Advanced Toolgun](https://steamcommunity.com/sharedfiles/filedetails/?id=2806571951) for the tool list
+- Audio haptics: DualSense connected by USB, or emulated via DSX+
+- Impulse triggers: Xbox One/Series controller
 
 ## Install
 
-1. Close the game.
-2. Download the zip from [Releases](https://github.com/iosis9/controller-suite/releases).
-3. Extract it into the `GarrysMod` folder, the one with `gmod_win64.exe`.
+1. Close the game
+2. Download the zip from [Releases](https://github.com/iosis9/controller-suite/releases)
+3. Extract it into the `GarrysMod` folder
 
-To uninstall, delete `garrysmod/addons/consuite` and `garrysmod/lua/bin/gmcl_consuite_win64.dll`.
+## Uninstall 
+
+Delete `garrysmod/addons/consuite` and `garrysmod/lua/bin/gmcl_consuite_win64.dll`.
 
 ## Build from source
 
@@ -70,17 +71,15 @@ This links `addon/` into `garrysmod/addons` and copies the module to `garrysmod/
 | Menu / Options | Pause menu | |
 | Touchpad left / right | Suit zoom / walk | |
 
-HL2 shotgun: pull both triggers for the double shot.
+HL2 shotgun: pull both triggers for the alt shot.
 
 ## Settings
 
-Context menu > Controller, or `consuite_settings` in the console. Works with the pad, or with mouse and keyboard. Console variables start with `consuite_`; `consuite_preset` lists the button presets.
+Context menu > Controller, or `consuite_settings` in the console, usable with controllers or mouse and keyboard.
 
-`consuite_feedback`: 0 off, 1 rumble, 2 audio haptics. `consuite_physics`: strength of nearby impacts, breaking, scraping and bullets of others. `consuite_npcs`: strength of nearby NPCs, mines, chargers and thumpers. `consuite_footsteps`: strength of your own footsteps. `consuite_trigger_rumble`: Xbox impulse trigger strength, 0 turns it off. Xbox pads also have a test section in the settings menu.
+There you can configure general settings, mapping, vibration and DualSense/Xbox features.
 
-Rumble is kept to your weapons, hits on you, explosions, pickups, the flashlight, chargers, vortigaunt healing, thumpers and heavy NPCs. Physics, footsteps and the other NPCs need audio haptics.
-
-Made with DualSense audio haptics in mind, standard rumble is a bit WIP.
+Standard vibration is a bit WIP, the addon's been made with DualSense haptics in mind.
 
 ## Development
 
