@@ -1,6 +1,6 @@
 # Controller Suite
 
-This project uses AI generated code.
+> This project uses AI generated code.
 
 Controller support for Garry's Mod through Lua and a C++ module
 
