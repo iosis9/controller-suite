@@ -11,6 +11,10 @@ ConSuite.cvars = {
     move_curve = cvar( "move_curve", "1", "Movement response exponent, 1 is linear", 1, 4 ),
     deadzone_left = cvar( "deadzone_left", "0.15", "Left stick deadzone", 0, 0.9 ),
     deadzone_right = cvar( "deadzone_right", "0.1", "Right stick deadzone", 0, 0.9 ),
+    aimassist = cvar( "aimassist", "1", "Aim assist: 0 off, 1 modern, 2 classic lock-on. Servers can limit it", 0, 2 ),
+    aimassist_slowdown = cvar( "aimassist_slowdown", "1", "Modern aim assist: slowdown near a target", 0, 1 ),
+    aimassist_rotation = cvar( "aimassist_rotation", "1", "Modern aim assist: following a target's movement", 0, 1 ),
+    aimassist_snap = cvar( "aimassist_snap", "1", "Modern aim assist: turn to a close NPC when aiming starts", 0, 1 ),
     toggle_sprint = cvar( "toggle_sprint", "1", "Sprint is a toggle", 0, 1 ),
     toggle_duck = cvar( "toggle_duck", "1", "Crouch is a toggle", 0, 1 ),
     toggle_aim = cvar( "toggle_aim", "0", "Secondary attack is a toggle", 0, 1 ),
@@ -23,6 +27,7 @@ ConSuite.cvars = {
     haptic_volume = cvar( "haptic_volume", "0.8", "Audio haptics volume", 0, 1 ),
     haptic_reload = cvar( "haptic_reload", "1", "Reload share of the audio haptics volume", 0, 1 ),
     physics = cvar( "physics", "0.7", "Strength of nearby impacts, breaking, scraping and bullets of others, 0 turns them off", 0, 1 ),
+    speaker = cvar( "speaker", "0.6", "Volume of health and suit sounds on the DualSense speaker, 0 turns them off", 0, 1 ),
     npcs = cvar( "npcs", "0.8", "Strength of nearby NPCs, mines, chargers and thumpers, 0 turns them off", 0, 1 ),
     footsteps = cvar( "footsteps", "0.5", "Strength of the player's own footsteps, 0 turns them off", 0, 1 ),
     haptic_lowpass = cvar( "haptic_lowpass", "160", "Audio haptics low-pass for shots, Hz. Explosions use 40 Hz more, the SMG 90, the pistol 140", 60, 400 ),
@@ -67,7 +72,7 @@ ConSuite.Presets = {
             ls = "sprint", rs = "duck",
             up = "undo", down = "noclip", left = "spawnmenu", right = "contextmenu",
             back = "scoreboard", start = "pause",
-            touch_left = "zoom", touch_right = "walk",
+            touch_left = "zoom", touch_right = "settings",
         },
         hold = { lb = "weapon_wheel", rb = "tools", left = "inspect", right = "customize", down = "underbarrel" },
     },
@@ -75,8 +80,13 @@ ConSuite.Presets = {
     { id = "wheel", name = "Wheel only", tap = { lb = "weapon_wheel", rb = "none" }, hold = { lb = "none" } },
 }
 
-local function presetAction( preset, kind, id )
-    return preset[kind][id] or ConSuite.Presets[1][kind][id] or "none"
+-- What the presets put on a button while classic aim assist is chosen.
+local CLASSIC = { rs = { tap = "lock_on", hold = "duck" } }
+
+local function isClassic() return ConSuite.cvars.aimassist:GetInt() == 2 end
+
+local function presetAction( preset, kind, id, classic )
+    return classic and CLASSIC[id] and CLASSIC[id][kind] or preset[kind][id] or ConSuite.Presets[1][kind][id] or "none"
 end
 
 for _, button in ipairs( ConSuite.Buttons ) do
@@ -87,7 +97,11 @@ end
 -- Saved buttons keep their old value when a default changes. Hold actions added since are filled in once, where the button
 -- has none.
 local ADDED = { left = 1, right = 1, down = 2 } -- [button id] = layout that gave it a hold action
-local LAYOUT = 2
+local REPLACED = { -- defaults that changed: button id, kind, old action, layout that changed it
+    { "touch_right", "tap", "walk", 4 },
+    { "rs", "hold", "lock_on", 4 },
+}
+local LAYOUT = 4
 local layout = cvar( "layout", "0", "Button defaults this config has been updated to" )
 if layout:GetInt() < LAYOUT then
     for _, button in ipairs( ConSuite.Buttons ) do
@@ -95,15 +109,39 @@ if layout:GetInt() < LAYOUT then
             button.hold:SetString( ConSuite.Presets[1].hold[button.id] )
         end
     end
+    for _, change in ipairs( REPLACED ) do
+        local id, kind, old, number = unpack( change )
+        for _, button in ipairs( ConSuite.Buttons ) do
+            if button.id == id and number > layout:GetInt() and button[kind]:GetString() == old then
+                button[kind]:SetString( presetAction( ConSuite.Presets[1], kind, id ) )
+            end
+        end
+    end
     layout:SetInt( LAYOUT )
 end
+
+-- Swaps the buttons in CLASSIC when the mode changes, unless the player has bound them to something else.
+local function updateClassic()
+    local classic = isClassic()
+    local default = ConSuite.Presets[1]
+    for _, button in ipairs( ConSuite.Buttons ) do
+        local tap, hold = button.tap:GetString(), button.hold:GetString()
+        if CLASSIC[button.id] and tap == presetAction( default, "tap", button.id, not classic )
+            and hold == presetAction( default, "hold", button.id, not classic ) then
+            button.tap:SetString( presetAction( default, "tap", button.id, classic ) )
+            button.hold:SetString( presetAction( default, "hold", button.id, classic ) )
+        end
+    end
+end
+updateClassic()
+cvars.AddChangeCallback( "consuite_aimassist", updateClassic, "ConSuite.Classic" )
 
 function ConSuite.ApplyPreset( id )
     for _, preset in ipairs( ConSuite.Presets ) do
         if preset.id == id then
             for _, button in ipairs( ConSuite.Buttons ) do
-                button.tap:SetString( presetAction( preset, "tap", button.id ) )
-                button.hold:SetString( presetAction( preset, "hold", button.id ) )
+                button.tap:SetString( presetAction( preset, "tap", button.id, isClassic() ) )
+                button.hold:SetString( presetAction( preset, "hold", button.id, isClassic() ) )
             end
             return true
         end
@@ -113,7 +151,8 @@ end
 
 function ConSuite.PresetActive( preset )
     for _, button in ipairs( ConSuite.Buttons ) do
-        if button.tap:GetString() ~= presetAction( preset, "tap", button.id ) or button.hold:GetString() ~= presetAction( preset, "hold", button.id ) then return false end
+        if button.tap:GetString() ~= presetAction( preset, "tap", button.id, isClassic() )
+            or button.hold:GetString() ~= presetAction( preset, "hold", button.id, isClassic() ) then return false end
     end
     return true
 end

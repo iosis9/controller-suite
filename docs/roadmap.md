@@ -15,6 +15,7 @@ Background and measurements: [findings.md](findings.md).
 | Xbox impulse triggers | Done, tested on an Xbox Series X over USB: same profiles as adaptive triggers: pull buzz, per-shot kicks, auto rise, hold; low-ammo boost |
 | DualSense audio haptics over USB | Same events as rumble, plus physics, footsteps, other NPCs and machines, underwater |
 | DualSense adaptive triggers | HL2 and MW Base weapons |
+| DualSense speaker over USB | Health and suit pickups, health and suit chargers. Heard through DSX in a test outside the game, not yet tested in game |
 | DualSense haptics over Bluetooth | Streaming works in a test, not used by the addon |
 | Aim assist | Not started |
 | Weapon bases | MW Base: haptics, triggers, customize menu. Others not started |
@@ -53,17 +54,31 @@ Not tested yet: dedicated servers, Xbox 360 pads, a DualSense on a cable without
 
 ### Aim assist
 
-Runs clientside, limited by replicated server convars. Off by default on servers.
+Tested in singleplayer with NPCs. Not tested on players or servers. Runs clientside, limited by replicated server convars. Off by default on servers, always allowed in singleplayer.
+
+Two modes, chosen by the player. Both use the same target search and server limits.
+
+Modern, starting values from Black Ops:
 
 | Part | Behaviour |
 |---|---|
-| Slowdown | Lowers look speed while the reticle is near a target |
-| Rotation | Adds part of the target's angular movement, only with stick input |
-| ADS snap | Short pull when aiming starts, separate toggle |
+| Slowdown | Look speed x0.4 from the hip, x0.5 aiming, while the target's box touches a 90 x 90 region (of 640 x 480) at the screen centre |
+| Rotation | Adds 60% of the target's angular movement relative to the player, only while a stick is past 5% |
+| ADS snap | Turns to the target at 52 degrees per second when aiming starts, not to players, 160 x 120 region, separate toggle |
 
-- Server controls: master toggle, maximum strength per part, range, cone, target classes, team filter.
+Strength fades from full at half the range and angle to zero at the limit, as in Halo. Black Ops switches it on and off.
+
+Classic, from the Half-Life PS2 executable:
+
+- One press locks on to the current autoaim target, the next press lets go. Circle in the original.
+- Target search: 2048 units, needs line of sight, 20 degrees to each side. The angle is doubled on easy and halved on hard.
+- The view turns to a new target at 97.5 degrees per second, then yaw stays on it. Pitch is free between the bottom and top of the target, fixed to its centre on easy.
+- Ends when the target dies or stops being drawn. The original does not check line of sight after locking on. Here players are let go after a second out of sight, NPCs are not.
+- R3 locks on, holding it crouches. The locked target has a marker.
+
+- Server controls: mode, maximum strength, range, cone, players, NPCs.
 - Targets need line of sight and must not be noclipping, invisible or friendly.
-- Active only while the pad is the current input device, and off while ARC9's or TacRP's own assist is on.
+- Active only while the pad is the current input device, and off while the own assist of ARC9, ArcCW or TacRP is on.
 - The client enforces the limits, so a modified client can ignore them.
 
 ### Weapon bases
@@ -74,8 +89,7 @@ Order: M9K, ARC9 (including a `sinput` shim), TacRP, ArcCW, MWB, Sandstorm, CW 2
 
 MW Base:
 
-- Preset applied automatically while one of its guns is held, including `+attack3`.
-- Tactical sprint only on a double tap of the run button, for guns that have it. First check whether MW Base allows that.
+- Tactical sprint on a double tap of the run button. Done, tested in singleplayer.
 
 ### Vehicles
 

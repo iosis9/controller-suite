@@ -92,6 +92,7 @@ ConSuite.ActionList = {
     ConSuite.WeaponAction( "inspect", "Inspect weapon" ),
     ConSuite.WeaponAction( "customize", "Customize weapon" ),
     ConSuite.WeaponAction( "underbarrel", "Underbarrel" ),
+    { id = "lock_on", name = "Lock on (classic aim assist)", available = function() return ConSuite.CanLockOn() end, run = function() ConSuite.ToggleLock() end },
     { id = "spawnmenu", name = "Spawn menu (controller)", menu = true, run = function()
         if not ConSuite.OpenSpawnMenu() then ConSuite.Actions.spawnmenu_stock.run() end
     end },
@@ -114,9 +115,23 @@ function ConSuite.TogglePause()
     if gui.IsGameUIVisible() then gui.HideGameUI() else gui.ActivateGameUI() end
 end
 
+local DOUBLE_TAP = 0.5       -- seconds between two presses of sprint
+local STICK_CLICK = 0.25     -- seconds the stick may slip after a press of sprint
+local lastSprint, sprintPressed = -1, -1
+
+-- The second of two quick presses starts tactical sprint and keeps the sprint on.
+local function isTacSprint( action )
+    if action.id ~= "sprint" then return false end
+    local now = RealTime()
+    local started = now - lastSprint < DOUBLE_TAP and ConSuite.StartTacSprint()
+    lastSprint, sprintPressed = started and -1 or now, now
+    return started
+end
+
 local function press( action )
     held[action.id] = true
     if action.key then
+        if isTacSprint( action ) then toggled.sprint = nil end
         if action.toggle and ConSuite.cvars[action.toggle]:GetBool() then
             toggled[action.id] = not toggled[action.id] or nil
             if not toggled[action.id] then return end
@@ -146,12 +161,14 @@ end
 
 local function buttonDown( button )
     if ConSuite.WheelButton( button.id ) or ConSuite.ToolButton( button.id ) or ConSuite.PhysgunButton( button.id ) then return end
-    if getAction( button.hold ) then
+    local tap, hold = getAction( button.tap ), getAction( button.hold )
+    -- A press action that cannot run now, like lock on with the physgun, leaves nothing to wait for.
+    if hold and ( tap or button.tap:GetString() == "none" ) then
         button.pending = RealTime()
         return
     end
     -- The action is stored so that a rebind while held still releases the right one.
-    button.active = getAction( button.tap )
+    button.active = tap or hold
     if button.active then press( button.active ) end
 end
 
@@ -192,6 +209,7 @@ end
 
 -- Called once per frame with the raw button mask.
 function ConSuite.UpdateActions( buttons, inMenu )
+    ConSuite.UpdateTacSprint()
     if inMenu then
         enterMenu( buttons )
         return
@@ -214,7 +232,9 @@ function ConSuite.UpdateActions( buttons, inMenu )
     previous = buttons
 end
 
-function ConSuite.StopSprint() toggled.sprint = nil end
+function ConSuite.StopSprint()
+    if RealTime() - sprintPressed > STICK_CLICK then toggled.sprint = nil end
+end
 
 -- Key bits for this command. A press shorter than a tick stays latched until a real command carries it.
 function ConSuite.GetKeys( isRealCommand )

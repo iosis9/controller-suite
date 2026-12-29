@@ -51,6 +51,7 @@ struct Voice {
     Clip clip;
     size_t pos;
     float left, right, toLeft, toRight;
+    bool speaker;
 };
 
 std::mutex g_mutex;
@@ -146,15 +147,20 @@ void Mix(float* out, UINT32 frames) {
     std::fill(out, out + size_t(frames) * kChannels, 0.0f);
     std::lock_guard<std::mutex> lock(g_mutex);
     for (UINT32 i = 0; i < frames; i++) {
-        float left = 0, right = 0;
+        float left = 0, right = 0, speaker = 0;
         for (Voice& v : g_voices) {
             if (v.pos >= v.clip->size()) continue;
             float x = (*v.clip)[v.pos++];
             v.left += (v.toLeft - v.left) * kGlide;
             v.right += (v.toRight - v.right) * kGlide;
+            if (v.speaker) {
+                speaker += x * v.left;
+                continue;
+            }
             left += x * v.left;
             right += x * v.right;
         }
+        out[i * kChannels] = out[i * kChannels + 1] = std::clamp(speaker, -1.0f, 1.0f);
         out[i * kChannels + 2] = std::clamp(left, -1.0f, 1.0f);
         out[i * kChannels + 3] = std::clamp(right, -1.0f, 1.0f);
     }
@@ -357,6 +363,8 @@ Clip MakeClicks(const std::vector<float>& in, float tone) {
     return std::make_shared<const std::vector<float>>(std::move(a));
 }
 
+Clip MakePlain(std::vector<float> in) { return std::make_shared<const std::vector<float>>(std::move(in)); }
+
 void Open() {
     Close();
     g_stop = false;
@@ -379,14 +387,14 @@ State GetState(std::string* status) {
     return g_state;
 }
 
-uint32_t Play(Clip clip, float gain, float pan) {
+uint32_t Play(Clip clip, float gain, float pan, bool speaker) {
     if (!clip || clip->empty() || g_state != State::Running) return 0;
     float left, right;
-    Grips(gain, pan, left, right);
+    Grips(gain, speaker ? 0 : pan, left, right);
     std::lock_guard<std::mutex> lock(g_mutex);
     if (g_voices.size() >= 16) g_voices.erase(g_voices.begin());
     if (!++g_lastId) ++g_lastId;
-    g_voices.push_back({g_lastId, std::move(clip), 0, left, right, left, right});
+    g_voices.push_back({g_lastId, std::move(clip), 0, left, right, left, right, speaker});
     return g_lastId;
 }
 
@@ -394,7 +402,7 @@ bool Adjust(uint32_t id, float gain, float pan) {
     std::lock_guard<std::mutex> lock(g_mutex);
     for (Voice& v : g_voices) {
         if (v.id != id) continue;
-        Grips(gain, pan, v.toLeft, v.toRight);
+        Grips(gain, v.speaker ? 0 : pan, v.toLeft, v.toRight);
         return true;
     }
     return false;

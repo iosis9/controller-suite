@@ -27,6 +27,8 @@ enum TriggerMode { TRIGGER_OFF, TRIGGER_FEEDBACK, TRIGGER_WEAPON, TRIGGER_VIBRAT
 // feedback: a = position, b = strength
 // weapon: a = start, b = end, c = strength
 // vibration: a = position, b = amplitude, c = frequency
+// Turns the pad's own speaker on. volume: 0 to 1.
+bool DualSenseSetSpeaker( SDL_Gamepad* pad, float volume );
 bool DualSenseSetTrigger( SDL_Gamepad* pad, bool right, int mode, int a, int b, int c );
 
 // haptics.cpp: Bluetooth audio haptics, one pad

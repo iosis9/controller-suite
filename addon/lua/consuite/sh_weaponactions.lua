@@ -4,7 +4,7 @@
 -- usercmd takes the place of the key, so the server and client prediction still run them on the same command.
 -- The other bases have a client entry point.
 
-local INSPECT, CUSTOMIZE, UNDERBARREL = 231, 232, 242
+local INSPECT, CUSTOMIZE, UNDERBARREL, TAC_SPRINT = 231, 232, 242, 243
 
 -- 233 to 241: how far MW Base triggers are pulled before their break. 233 + a single or left gun + 3 * a right gun,
 -- each 0 (not held, or past the break), 1 (LIGHT) or 2 (deep).
@@ -12,6 +12,32 @@ local STAGE, LIGHT = 233, 1
 
 local function mwbKey( name )
     return function( weapon ) if weapon:CanPressBind( name ) then weapon:HandleBind( name ) end end
+end
+
+-- MW Base's own double tap needs the key to come up in between, which a run button that toggles does not do.
+-- It also drops tactical sprint for good when forward is let go for one tick, which clicking the stick can do.
+-- So the request stays for a while.
+local SPRINT_WAIT = 0.8      -- seconds
+
+local function startTacSprint( weapon )
+    if not weapon:GetAnimation( "Super_Sprint_In" ) then return end
+    local now = CurTime()
+    weapon:GetOwner().ConSuiteTacSprint = { weapon = weapon, from = now, to = now + SPRINT_WAIT }
+    if not weapon:HasFlag( "Sprinting" ) then weapon:SetSprintTap( now + SPRINT_WAIT ) end
+end
+
+local function updateTacSprint( ply, weapon, cmd )
+    local request = ply.ConSuiteTacSprint
+    if not request then return end
+    if request.weapon ~= weapon or CurTime() > request.to then
+        ply.ConSuiteTacSprint = nil
+        return
+    end
+    -- Prediction runs older commands again.
+    if CurTime() < request.from or not cmd:KeyDown( IN_FORWARD ) or not cmd:KeyDown( IN_SPEED ) then return end
+    if not weapon:HasFlag( "Sprinting" ) or weapon:HasFlag( "SuperSprint" ) then return end
+    local task = weapon:GetTaskByName( "SprintIn" )
+    if task then task:SetSuperSprint( weapon, true ) end
 end
 
 local function hasSlots( weapon )
@@ -32,7 +58,7 @@ end
 local BASES = {
     {
         match = function( weapon ) return weapon.HandleBind and weapon.CanPressBind end, -- MW Base
-        impulse = { [INSPECT] = mwbKey( "inspect" ), [CUSTOMIZE] = mwbKey( "customize" ), [UNDERBARREL] = mwbKey( "underbarrel" ) },
+        impulse = { [INSPECT] = mwbKey( "inspect" ), [CUSTOMIZE] = mwbKey( "customize" ), [UNDERBARREL] = mwbKey( "underbarrel" ), [TAC_SPRINT] = startTacSprint },
         inspect = INSPECT,
         customize = CUSTOMIZE,
         underbarrel = UNDERBARREL,
@@ -181,11 +207,14 @@ end
 hook.Add( "SetupMove", "ConSuite.WeaponActions", function( ply, _, cmd )
     local number = cmd:GetImpulse()
     updateStage( ply, number, cmd )
-    if number < INSPECT or number > UNDERBARREL or not ply:Alive() then return end
+    if not ply:Alive() then return end
     local weapon = ply:GetActiveWeapon()
-    local base = findBase( weapon )
-    local run = base and base.impulse and base.impulse[number]
-    if run then run( weapon ) end
+    if number >= INSPECT and number <= TAC_SPRINT then
+        local base = findBase( weapon )
+        local run = base and base.impulse and base.impulse[number]
+        if run then run( weapon ) end
+    end
+    updateTacSprint( ply, weapon, cmd )
 end )
 
 if SERVER then return end
@@ -215,6 +244,36 @@ local function activeBase()
     if not IsValid( ply ) or not ply:Alive() or ply:InVehicle() then return end
     local weapon = ply:GetActiveWeapon()
     return findBase( weapon ), weapon
+end
+
+local TAC_CONVAR, OFF, AUTOMATIC, DOUBLE_TAP = "mgbase_tacsprint", 0, 1, 2
+local TAC_COOKIE = "consuite_restore_tacsprint"
+
+-- MW Base starts tactical sprint by itself unless told otherwise. With the pad it waits for the double tap.
+-- The player's own setting is put back when the mouse is used. The cookie covers a crash.
+function ConSuite.UpdateTacSprint()
+    local convar = GetConVar( TAC_CONVAR )
+    if not convar then return end
+    local changed = cookie.GetNumber( TAC_COOKIE, 0 ) == 1
+    if ConSuite.UsingPad and ConSuite.cvars.enabled:GetBool() then
+        if convar:GetInt() == AUTOMATIC then
+            if not changed then cookie.Set( TAC_COOKIE, "1" ) end
+            RunConsoleCommand( TAC_CONVAR, tostring( DOUBLE_TAP ) )
+        end
+    elseif changed then
+        cookie.Delete( TAC_COOKIE )
+        if convar:GetInt() == DOUBLE_TAP then RunConsoleCommand( TAC_CONVAR, tostring( AUTOMATIC ) ) end
+    end
+end
+
+-- Returns false when the weapon has no tactical sprint or the player does not run forward.
+function ConSuite.StartTacSprint()
+    local base, weapon = activeBase()
+    local convar = GetConVar( TAC_CONVAR )
+    if base ~= BASES[1] or not convar or convar:GetInt() == OFF or not weapon:GetAnimation( "Super_Sprint_In" )
+        or not ConSuite.MovedForward() then return false end
+    queued = TAC_SPRINT
+    return true
 end
 
 -- The action that `name` runs on this base, or nil when it has none.

@@ -179,6 +179,15 @@ static int SetTrigger( lua_State* L )
         "not a DualSense, or invalid parameters" );
 }
 
+// SetSpeaker( slot, volume )
+static int SetSpeaker( lua_State* L )
+{
+    Slot* slot = CheckPad( L );
+    if ( !slot ) return Result( L, false, "no pad" );
+    const double volume = luaL_checknumber( L, 2 );
+    return Result( L, DualSenseSetSpeaker( slot->pad, volume > 0 ? float( volume < 1 ? volume : 1 ) : 0 ), "not a DualSense" );
+}
+
 static int SetLED( lua_State* L )
 {
     Slot* slot = CheckPad( L );
@@ -282,6 +291,22 @@ static int LoadClip( lua_State* L )
     return 0;
 }
 
+// LoadSound( name, sound file data )   the whole sound, for PlaySpeaker. Returns at once, see ClipPeak.
+static int LoadSound( lua_State* L )
+{
+    size_t size = 0;
+    const std::string name = luaL_checklstring( L, 1, nullptr );
+    const char* data = luaL_checklstring( L, 2, &size );
+    if ( loading.count( name ) ) return 0;
+    loading[name] = std::async( std::launch::async, [bytes = std::vector<uint8_t>( data, data + size )]() -> Loaded {
+        std::vector<float> samples = audio::Decode( bytes.data(), bytes.size() );
+        if ( samples.empty() ) return { nullptr, 0 };
+        const float peak = audio::Peak( samples );
+        return { audio::MakePlain( std::move( samples ) ), peak };
+    } );
+    return 0;
+}
+
 // ClipPeak( name ) -> nil while loading, 0 when it failed, else the loudest sample of the original sound
 static int ClipPeak( lua_State* L )
 {
@@ -316,6 +341,14 @@ static int PlayClip( lua_State* L )
     const auto clip = clips.find( luaL_checklstring( L, 1, nullptr ) );
     const float gain = Level( luaL_checknumber( L, 2 ) ), pan = float( luaL_optnumber( L, 3, 0 ) );
     lua_pushnumber( L, clip == clips.end() ? 0 : audio::Play( clip->second, gain, pan ) );
+    return 1;
+}
+
+// PlaySpeaker( name, gain ) -> id, 0 when nothing plays
+static int PlaySpeaker( lua_State* L )
+{
+    const auto clip = clips.find( luaL_checklstring( L, 1, nullptr ) );
+    lua_pushnumber( L, clip == clips.end() ? 0 : audio::Play( clip->second, Level( luaL_checknumber( L, 2 ) ), 0, true ) );
     return 1;
 }
 
@@ -362,11 +395,11 @@ extern "C" __declspec( dllexport ) int gmod13_open( lua_State* L )
 
     const struct { const char* name; lua_CFunction fn; } functions[] = {
         { "Poll", Poll }, { "GetPads", GetPads }, { "GetState", GetState }, { "GetTouch", GetTouch },
-        { "Rumble", Rumble }, { "RumbleTriggers", RumbleTriggers }, { "SetTrigger", SetTrigger }, { "SetLED", SetLED },
+        { "Rumble", Rumble }, { "RumbleTriggers", RumbleTriggers }, { "SetTrigger", SetTrigger }, { "SetSpeaker", SetSpeaker }, { "SetLED", SetLED },
         { "StartHaptics", StartHaptics }, { "StopHaptics", StopHaptics }, { "PlayTone", PlayTone },
         { "HapticStats", HapticStats }, { "InjectButton", Inject },
         { "StartAudio", StartAudio }, { "StopAudio", StopAudio }, { "AudioState", AudioState },
-        { "LoadClip", LoadClip }, { "ClipPeak", ClipPeak }, { "RemoveClip", RemoveClip },
+        { "LoadClip", LoadClip }, { "LoadSound", LoadSound }, { "PlaySpeaker", PlaySpeaker }, { "ClipPeak", ClipPeak }, { "RemoveClip", RemoveClip },
         { "AddClip", AddClip }, { "PlayClip", PlayClip }, { "AdjustClip", AdjustClip },
         { "GetCursor", GetCursorPosition }, { "SetCursor", SetCursorPosition }, { "InjectWheel", Wheel },
     };

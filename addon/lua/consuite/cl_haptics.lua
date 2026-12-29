@@ -291,7 +291,9 @@ function ConSuite.UpdateHaptics()
         if RealTime() - waiting[i].time > LIVE_WAIT or playLive( waiting[i] ) then table.remove( waiting, i ) end
     end
     local state = consuite.AudioState()
-    if ConSuite.cvars.feedback:GetInt() ~= 2 or not ConSuite.cvars.enabled:GetBool() or not available() then
+    local isHaptic = ConSuite.cvars.feedback:GetInt() == 2
+    if not isHaptic and not ConSuite.SpeakerWanted() or not ConSuite.cvars.enabled:GetBool() or not available() then
+        ConSuite.UpdateSpeaker()
         if state ~= "closed" then consuite.StopAudio() end
         nextTry = 0
         return
@@ -301,8 +303,11 @@ function ConSuite.UpdateHaptics()
             nextTry = RealTime() + RETRY_INTERVAL
             consuite.StartAudio()
         end
+        ConSuite.UpdateSpeaker()
         return
     end
+    ConSuite.UpdateSpeaker( ConSuite.GetPad().slot )
+    if not isHaptic then return end
 
     if not next( loaded ) or rebuildAt and RealTime() >= rebuildAt then fillQueue() end
     loadNext()

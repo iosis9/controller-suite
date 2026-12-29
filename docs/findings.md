@@ -261,6 +261,7 @@ Test: `module/harness/haptics.lua`, DualSense over Bluetooth, outside the game.
 ### Audio haptics over USB audio
 
 - The pad's audio device has 4 channels at 48 kHz; 3 and 4 drive the left and right actuators. DSX's emulated pad has the same device.
+- Channels 1 and 2 are the headphone jack or the speaker. An output report picks the speaker and sets its volume (`DualSenseSetSpeaker`). DSX passes on both the sound and the report. While the speaker is picked, headphones on the pad are silent.
 - HL2 shots and explosions keep 88-100% of their peak below 160 Hz. Reload sounds keep 1-6%, so their loudness drives a 150 Hz tone instead. 190 Hz was tried and reverted.
 - Low-pass per sound: 160 Hz by default, 200 for explosions, 250 for the SMG, 300 for the pistol.
 - Only 8 and 16 bit PCM WAV is read. Sound scripts that point to other formats give no haptics.

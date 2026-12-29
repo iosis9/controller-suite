@@ -3,6 +3,7 @@
 local OUTER_DEADZONE = 0.95
 local FULL_SPEED = 10000          -- the game clamps this to the player's max speed
 local DIRECTION_THRESHOLD = 0.35  -- share of full stick that sets IN_FORWARD and the other direction keys
+local FORWARD_SLIP = 0.3          -- seconds, clicking the stick can let go of forward
 local SPRINT_STOP = 0.3
 local MAX_LOOK_STEP = 0.1         -- seconds; limits the turn after a hitch
 
@@ -35,16 +36,22 @@ local function look( ply, cmd, state )
     local dt = math.min( now - lastLook, MAX_LOOK_STEP )
     lastLook = now
 
-    local x, y, magnitude = ConSuite.ShapeStick( state.rx, state.ry, ConSuite.cvars.deadzone_right:GetFloat(), ConSuite.cvars.look_curve:GetFloat() )
-    if magnitude == 0 or ply:IsFrozen() or ConSuite.WheelOpen() or ConSuite.IsRotatingProp() then return end
+    if ply:IsFrozen() or ConSuite.IsRotatingProp() then return end
+    local x, y = ConSuite.ShapeStick( state.rx, state.ry, ConSuite.cvars.deadzone_right:GetFloat(), ConSuite.cvars.look_curve:GetFloat() )
+    if ConSuite.WheelOpen() then x, y = 0, 0 end
 
     if ConSuite.cvars.invert_y:GetBool() then y = -y end
     local scale = lookScale( ply ) * dt
     local ang = cmd:GetViewAngles()
-    ang.p = math.Clamp( ang.p + y * ConSuite.cvars.sens_y:GetFloat() * scale, -89, 89 )
-    ang.y = math.NormalizeAngle( ang.y - x * ConSuite.cvars.sens_x:GetFloat() * scale )
+    local pitch, yaw = ConSuite.AimAssist( ply, ang, y * ConSuite.cvars.sens_y:GetFloat() * scale, -x * ConSuite.cvars.sens_x:GetFloat() * scale, state, dt )
+    if pitch == 0 and yaw == 0 then return end
+    ang.p = math.Clamp( ang.p + pitch, -89, 89 )
+    ang.y = math.NormalizeAngle( ang.y + yaw )
     cmd:SetViewAngles( ang )
 end
+
+local lastForward = -1
+function ConSuite.MovedForward() return RealTime() - lastForward < FORWARD_SLIP end
 
 local function move( ply, cmd, state )
     local x, y, magnitude = ConSuite.ShapeStick( state.lx, state.ly, ConSuite.cvars.deadzone_left:GetFloat(), ConSuite.cvars.move_curve:GetFloat() )
@@ -57,7 +64,10 @@ local function move( ply, cmd, state )
     cmd:SetSideMove( x * speed )
 
     local keys = 0
-    if y < -DIRECTION_THRESHOLD then keys = bit.bor( keys, IN_FORWARD ) end
+    if y < -DIRECTION_THRESHOLD then
+        keys = bit.bor( keys, IN_FORWARD )
+        lastForward = RealTime()
+    end
     if y > DIRECTION_THRESHOLD then keys = bit.bor( keys, IN_BACK ) end
     if x < -DIRECTION_THRESHOLD then keys = bit.bor( keys, IN_MOVELEFT ) end
     if x > DIRECTION_THRESHOLD then keys = bit.bor( keys, IN_MOVERIGHT ) end

@@ -34,6 +34,7 @@ local function toggle( name, var ) return { kind = "toggle", name = name, var = 
 local function slider( name, var, step, decimals ) return { kind = "slider", name = name, var = var, step = step, decimals = decimals or 0 } end
 local function choice( name, var, options ) return { kind = "choice", name = name, var = var, options = options } end
 
+local AIM_ASSIST = { { "0", "Off" }, { "1", "Modern" }, { "2", "Classic lock-on" } }
 local FEEDBACK = { { "0", "Off" }, { "1", "Rumble" }, { "2", "Audio haptics" } }
 
 local buttonRows = { header( "Presets" ) }
@@ -55,6 +56,11 @@ local TABS = {
         slider( "Response curve", vars.look_curve, 0.1, 1 ),
         slider( "Right stick deadzone", vars.deadzone_right, 0.01, 2 ),
         toggle( "Invert vertical look", vars.invert_y ),
+        header( "Aim assist" ),
+        choice( "Mode", vars.aimassist, AIM_ASSIST ),
+        slider( "Slowdown (modern)", vars.aimassist_slowdown, 0.05, 2 ),
+        slider( "Rotation (modern)", vars.aimassist_rotation, 0.05, 2 ),
+        toggle( "Snap when aiming (modern)", vars.aimassist_snap ),
         header( "Movement" ),
         slider( "Response curve", vars.move_curve, 0.1, 1 ),
         slider( "Left stick deadzone", vars.deadzone_left, 0.01, 2 ),
@@ -79,6 +85,8 @@ local TABS = {
         slider( "Low-pass, Hz", vars.haptic_lowpass, 10 ),
         toggle( "On with mouse and keyboard", vars.feedback_always ),
         { kind = "run", name = "Play a test shot", run = function() ConSuite.PlayEffect( "pistol" ) end },
+        header( "Speaker" ),
+        slider( "Health and suit sounds", vars.speaker, 0.05, 2 ),
         header( "Adaptive triggers" ),
         slider( "Resistance", vars.triggers, 0.05, 2 ),
         header( "Touchpad" ),

@@ -61,6 +61,7 @@ hook.Add( "HUDItemPickedUp", "ConSuite.Pickups", function( name )
     name = tostring( name )
     local path = name:find( "battery" ) and "items/battery_pickup.wav" or name:find( "health" ) and "items/smallmedkit1.wav" or "items/ammo_pickup.wav"
     pickup( 2, path, 0.9 )
+    if aliveSince and RealTime() - aliveSince > SPAWN_QUIET then ConSuite.PlaySpeakerSound( path, 1 ) end
 end )
 
 local lit                    -- whether the flashlight was on at the last look, nil while dead

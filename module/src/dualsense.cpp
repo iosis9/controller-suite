@@ -61,3 +61,17 @@ bool DualSenseSetTrigger( SDL_Gamepad* pad, bool right, int mode, int a, int b, 
     if ( !Encode( effects + ( right ? OFFSET_RIGHT_TRIGGER : OFFSET_LEFT_TRIGGER ), mode, a, b, c ) ) return false;
     return SDL_SendGamepadEffect( pad, effects, sizeof( effects ) );
 }
+
+// The pad plays channels 1 and 2 on its headphone jack until told otherwise. Volume 0 goes back to that. Offsets and values as in Linux's hid-playstation.
+bool DualSenseSetSpeaker( SDL_Gamepad* pad, float volume )
+{
+    if ( SDL_GetGamepadType( pad ) != SDL_GAMEPAD_TYPE_PS5 ) return false;
+
+    uint8_t effects[EFFECTS_SIZE] = {};
+    effects[0] = 0x20 | 0x80;                                        // speaker volume and output path are set
+    effects[1] = 0x80;                                               // preamp is set
+    effects[5] = volume > 0 ? uint8_t( 0x3D + volume * 0x27 ) : 0;   // silent below 0x3D, 0x64 is the most
+    effects[7] = volume > 0 ? 3 << 4 : 0;                            // speaker or headphones
+    effects[37] = 2;                                                 // preamp gain
+    return SDL_SendGamepadEffect( pad, effects, sizeof( effects ) );
+}

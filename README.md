@@ -10,7 +10,9 @@ Controller support for Garry's Mod through Lua and a C++ module
 - Remappable buttons with separate press/hold actions and presets
 - Preliminary weapon wheel, controller friendly spawn menu, cursor control (right stick or touchpad) and D-pad navigation
 - Physgun and toolgun controls
+- Aim assist, modern or classic lock-on (off on servers unless `consuite_sv_aimassist` is 1 or 2)
 - Standard rumble for all gamepads, haptic feedback for DualSense
+- Health and suit sounds on the DualSense speaker
 - Adaptive triggers for DualSense and Impulse Triggers for Xbox One/Series
 
 See the [roadmap](docs/roadmap.md) for planned features.
@@ -64,12 +66,12 @@ This links `addon/` into `garrysmod/addons` and copies the module to `garrysmod/
 | B / Circle | Reload | |
 | X / Square | Use | |
 | Y / Triangle | Flashlight | |
-| L3 / R3 | Sprint / crouch (toggles) | |
+| L3 / R3 | Sprint / crouch (toggles). With classic aim assist, R3 is lock on | R3: crouch, with classic aim assist |
 | D-pad up / down | Undo / noclip | Down: underbarrel |
 | D-pad left / right | Spawn menu / context menu | Inspect / customize weapon |
 | View / Create | Scoreboard | |
 | Menu / Options | Pause menu | |
-| Touchpad left / right | Suit zoom / walk | |
+| Touchpad left / right | Suit zoom / controller settings | |
 
 HL2 shotgun: pull both triggers for the alt shot.
 

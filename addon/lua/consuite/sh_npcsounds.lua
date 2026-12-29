@@ -391,11 +391,16 @@ net.Receive( "consuite_hostile", function()
     end
 end )
 
+function ConSuite.IsHostile( entity ) return hostile[entity:EntIndex()] or false end
+
 local function isFelt( rumble )
     return rumble or ConSuite.HapticsActive()
 end
 
+local SPEAKER_GAIN = 1.5     -- brings the sounds up to full volume at the charger
+
 local function play( effect, path, level, pos, rumble )
+    ConSuite.PlaySpeakerSound( path, level * SPEAKER_GAIN )
     if not isFelt( rumble ) then return end
     level = level * ConSuite.cvars.npcs:GetFloat()
     if level < LEAST or RealTime() - ( lastTime[path] or 0 ) < MERGE_TIME then return end
@@ -475,6 +480,7 @@ net.Receive( "consuite_npc_loops", function()
     local held = 0
     for _ = 1, net.ReadUInt( 4 ) do
         local key, effect, path, level, pos, rumble = net.ReadString(), net.ReadString(), net.ReadString(), net.ReadFloat(), net.ReadVector(), net.ReadBool()
+        ConSuite.HoldSpeakerSound( path, level * SPEAKER_GAIN )
         if held < MOST_LOOPS and isFelt( rumble ) then
             held = held + 1
             ConSuite.HoldPhysics( key, path, level * ConSuite.cvars.npcs:GetFloat(), pos, effect, rumble )
