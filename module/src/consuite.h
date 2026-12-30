@@ -48,4 +48,5 @@ enum InjectMethod { INJECT_POST_EVENT, INJECT_WINDOW_MESSAGE, INJECT_SEND_INPUT 
 bool GetCursor( int width, int height, double* x, double* y );
 bool SetCursor( int width, int height, double x, double y );
 bool InjectWheel( int steps );
+bool EnableEngineJoystick( bool enable );
 bool InjectButton( int code, bool down, int method, const char** error );

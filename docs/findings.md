@@ -9,6 +9,7 @@ Status tags: **[src]** read in source or official docs, **[local]** read in the 
 - Lua can read raw axes with `input.GetAnalogValue( ANALOG_JOY_* )`, range -32768..32767. [src]
 - Both triggers share the Z axis: `360controller.cfg` binds `Z AXIS POS` to LT and `Z AXIS NEG` to RT. [local]
 - `joystick 0` is needed while our module runs, or the pad is read twice.
+- `joystick 0` and `-nojoy` do not stop the button events. `joyGetPosEx` button 8 becomes code 121, which the engine treats as Start: R2 of a DualSense opens the pause menu, without `OnPauseMenuShow`. `IInputSystem::EnableJoystickInput( 0, false )` (slot 20) stops them. The XInput path does not check that flag. [local]
 
 It has no DualSense features, separate triggers, touchpad or gyro. It is usable as a no-module fallback for movement and look.
 

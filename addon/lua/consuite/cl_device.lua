@@ -31,8 +31,13 @@ end
 
 if not consuite and util.IsBinaryModuleInstalled( "consuite" ) then require( "consuite" ) end
 
--- The engine's own joystick code would read the pad a second time.
+-- The engine's own joystick code would read the pad a second time. `joystick 0` stops the sticks, the module the buttons.
+local function engineButtons( enable )
+    if consuite and consuite.EnableEngineJoystick then consuite.EnableEngineJoystick( enable ) end
+end
+
 local function takeOverJoystick()
+    engineButtons( false )
     local engine = GetConVar( "joystick" )
     if not engine or not engine:GetBool() then return end
     cookie.Set( "consuite_restore_joystick", "1" )
@@ -40,6 +45,7 @@ local function takeOverJoystick()
 end
 
 local function restoreJoystick()
+    engineButtons( true )
     if cookie.GetNumber( "consuite_restore_joystick", 0 ) ~= 1 then return end
     cookie.Delete( "consuite_restore_joystick" )
     RunConsoleCommand( "joystick", "1" )

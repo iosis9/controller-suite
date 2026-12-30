@@ -5,11 +5,16 @@
 // IInputSystem is called by vtable slot: this module is built with MinGW and the interface is MSVC.
 // Slots checked against bin/win64/inputsystem.dll.
 constexpr int SLOT_GET_POLL_TICK = 10;
+constexpr int SLOT_IS_BUTTON_DOWN = 11;
 constexpr int SLOT_POST_USER_EVENT = 18;
+constexpr int SLOT_ENABLE_JOYSTICK_INPUT = 20;
+constexpr int SLOT_RESET_INPUT_STATE = 25;
 constexpr int SLOT_BUTTON_CODE_TO_VIRTUAL_KEY = 33;
 
 constexpr int CODE_MOUSE_LEFT = 107;
 constexpr int CODE_MOUSE_5 = 111;
+constexpr int CODE_JOYSTICK_FIRST = 114;
+constexpr int CODE_JOYSTICK_LAST = 161;
 constexpr int CODE_LAST = 171;
 
 struct InputEvent {
@@ -99,6 +104,27 @@ static bool SendSystemInput( int code, int vk, bool down )
         input.ki.dwFlags = down ? 0 : KEYEVENTF_KEYUP;
     }
     return SendInput( 1, &input, sizeof( input ) ) == 1;
+}
+
+// The engine's legacy joystick reading. It ignores `joystick 0` and -nojoy, and takes R2 of a DualSense for Start of an
+// Xbox pad. Its XInput reading does not check this switch.
+bool EnableEngineJoystick( bool enable )
+{
+    void* system = InputSystem();
+    if ( !system ) return false;
+    Method<void ( * )( void*, int, bool )>( system, SLOT_ENABLE_JOYSTICK_INPUT )( system, 0, enable );
+    if ( enable ) return true;
+
+    // Buttons held at this moment would never be released.
+    static bool reset = false;
+    if ( reset ) return true;
+    reset = true;
+    for ( int code = CODE_JOYSTICK_FIRST; code <= CODE_JOYSTICK_LAST; code++ ) {
+        if ( !Method<bool ( * )( void*, int )>( system, SLOT_IS_BUTTON_DOWN )( system, code ) ) continue;
+        Method<void ( * )( void* )>( system, SLOT_RESET_INPUT_STATE )( system );
+        break;
+    }
+    return true;
 }
 
 bool InjectButton( int code, bool down, int method, const char** error )

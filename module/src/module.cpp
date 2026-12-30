@@ -388,6 +388,11 @@ static int Wheel( lua_State* L )
     return Result( L, InjectWheel( CheckInt( L, 1 ) ), "wheel input failed" );
 }
 
+static int EngineJoystick( lua_State* L )
+{
+    return Result( L, EnableEngineJoystick( lua_toboolean( L, 1 ) ), "inputsystem interface not found" );
+}
+
 extern "C" __declspec( dllexport ) int gmod13_open( lua_State* L )
 {
     if ( !LoadLuaApi() ) return 0;
@@ -402,8 +407,9 @@ extern "C" __declspec( dllexport ) int gmod13_open( lua_State* L )
         { "LoadClip", LoadClip }, { "LoadSound", LoadSound }, { "PlaySpeaker", PlaySpeaker }, { "ClipPeak", ClipPeak }, { "RemoveClip", RemoveClip },
         { "AddClip", AddClip }, { "PlayClip", PlayClip }, { "AdjustClip", AdjustClip },
         { "GetCursor", GetCursorPosition }, { "SetCursor", SetCursorPosition }, { "InjectWheel", Wheel },
+        { "EnableEngineJoystick", EngineJoystick },
     };
-    lua_createtable( L, 0, 27 );
+    lua_createtable( L, 0, 28 );
     for ( const auto& f : functions ) {
         lua_pushcclosure( L, f.fn, 0 );
         lua_setfield( L, -2, f.name );
