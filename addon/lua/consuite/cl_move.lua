@@ -111,7 +111,7 @@ hook.Add( "CreateMove", "ConSuite.Move", function( cmd )
 
     local keys = bit.bor( direction, ConSuite.GetKeys( isRealCommand ) )
     keys = ConSuite.ApplyShotgun( ply, state, keys, isRealCommand )
-    keys = ConSuite.ApplyAkimbo( ply, keys )
+    keys = ConSuite.ApplyAkimbo( ply, keys, isRealCommand )
     keys = ConSuite.ApplyPhysgun( cmd, state, keys, isRealCommand )
     if keys ~= 0 then cmd:SetButtons( bit.bor( cmd:GetButtons(), keys ) ) end
 

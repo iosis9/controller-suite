@@ -315,3 +315,9 @@ Sound files by format in the Workshop version of each addon. For live haptics (s
 - MW Base akimbo: `IN_ATTACK` fires the left gun, `IN_ATTACK2` the right one. The pad swaps them, so that each trigger fires the gun on its side.
 - A press of a bound key ends `UsingPad`, and with it feedback. MW Base inspect has no pad button yet, so its sounds are not felt when it is started from the keyboard.
 - MW Base plays reload sounds from the `mg_viewmodel` entity, from events in the model. Its loader removes the `Events` in the animation tables.
+- ARC9 runs the global hook `ARC9_HookP_TranslateSound( weapon, sound )` for each sound, with a `name` (`soundtable` for reload, inspect and handling). In singleplayer that is on the server only, so `sh_arc9.lua` sends the sounds to the owner.
+- ARC9 reloads with `DumpAmmo` empty the clip while `GetReloading()` is true. The gun cannot fire then, so such a drop is not a shot.
+- ARC9 double action is `TriggerDelay` with a "trigger" animation or `TriggerStartFireAnim`. The shot comes when `GetTriggerDelay()` has passed, so moving it ahead in `SetupMove` holds the shot. Most guns with a delay have 0.01-0.05 s and no hammer to move.
+- ARC9 has no tactical sprint.
+- In singleplayer the client cannot use ARC9's `GetBurstCount()` and `GetNeedTriggerPress()`: automatic kicks and empty double action pulls that read them did not work in game. ARC9's client Think clears both while it sees no attack key. Automatic fire is read from the round count. The hammer of an empty gun does not follow the trigger.
+- ARC9 akimbo has one trigger. Even `GetNthShot()` is the right gun, odd the left. `IN_ALT1` and `IN_ALT2` tell the server which side the pad fires. Guns with `ManualAction` count shots to know when to cycle, so they keep taking turns.

@@ -2,7 +2,7 @@
 ConSuite = ConSuite or {}
 
 -- Shared files come first: cl_actions.lua uses sh_weaponactions.lua.
-for _, name in ipairs( { "sh_noclip", "sh_explosions", "sh_physics", "sh_npcsounds", "sh_playersounds", "sh_weaponactions", "sh_aimassist" } ) do
+for _, name in ipairs( { "sh_noclip", "sh_explosions", "sh_physics", "sh_npcsounds", "sh_playersounds", "sh_arc9", "sh_weaponactions", "sh_aimassist" } ) do
     AddCSLuaFile( "consuite/" .. name .. ".lua" )
     include( "consuite/" .. name .. ".lua" )
 end

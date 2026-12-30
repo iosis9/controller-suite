@@ -124,7 +124,7 @@ local lastSprint, sprintPressed = -1, -1
 local function isTacSprint( action )
     if action.id ~= "sprint" then return false end
     local now = RealTime()
-    -- MW Base holds the breath with the run key while aiming.
+    -- MW Base and ARC9 hold the breath with the run key while aiming.
     local running = toggled.sprint and not ( held.attack or held.attack2 or toggled.attack2 )
     local started = ( running or now - lastSprint < DOUBLE_TAP ) and ConSuite.StartTacSprint()
     lastSprint, sprintPressed = started and -1 or now, now
@@ -141,7 +141,7 @@ local function press( action )
         end
         latched = bit.bor( latched, action.key )
         if action.id == "jump" then toggled.duck = nil end
-        if ( action.id == "attack" or action.id == "attack2" ) and ConSuite.AttackStopsSprint() then toggled.sprint = nil end
+        if ( action.id == "attack" or action.id == "attack2" ) and ConSuite.AttackStopsSprint( action.id ) then toggled.sprint = nil end
     elseif action.impulse then
         impulse = action.impulse
     elseif action.command then
@@ -294,7 +294,7 @@ function ConSuite.ApplyShotgun( ply, state, keys, isRealCommand )
     return keys
 end
 
--- Whether an attack action fires the right gun of an MW Base akimbo pair.
+-- Whether an attack action fires the right gun of an akimbo pair.
 function ConSuite.IsRightGun( action )
     for _, id in ipairs( { "lt", "lb" } ) do
         if GetConVar( "consuite_tap_" .. id ):GetString() == "attack" then return action ~= "attack" end
@@ -303,15 +303,18 @@ function ConSuite.IsRightGun( action )
 end
 
 -- MW Base akimbo: IN_ATTACK fires the left gun and IN_ATTACK2 the right one, as on a mouse. With primary on the right
--- trigger that is the wrong way round, so the two trade places.
-function ConSuite.ApplyAkimbo( ply, keys )
+-- trigger that is the wrong way round, so the two trade places. For ARC9 see sh_arc9.lua.
+function ConSuite.ApplyAkimbo( ply, keys, isRealCommand )
     local weapon = ply:GetActiveWeapon()
-    if not IsValid( weapon ) or not weapon.IsAkimbo or not weapon:IsAkimbo() then return keys end
+    if not IsValid( weapon ) then return keys end
+    local arc9 = ConSuite.IsArc9Split( weapon ) and not weapon:GetCustomize()
+    if not arc9 and ( not weapon.IsAkimbo or not weapon:IsAkimbo() ) then return keys end
     local primary = bit.band( keys, IN_ATTACK ) ~= 0
     local secondary = held.attack2 or bit.band( keys, IN_ATTACK2 ) ~= 0
     toggled.attack2 = nil -- it fires here, it does not aim
     if not ConSuite.IsRightGun( "attack" ) then primary, secondary = secondary, primary end
     keys = bit.band( keys, bit.bnot( bit.bor( IN_ATTACK, IN_ATTACK2 ) ) )
+    if arc9 then return bit.bor( keys, ConSuite.SplitArc9( weapon, secondary, primary, isRealCommand ) ) end
     if secondary then keys = bit.bor( keys, IN_ATTACK ) end
     if primary then keys = bit.bor( keys, IN_ATTACK2 ) end
     return keys

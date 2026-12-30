@@ -26,7 +26,7 @@ local PROFILES = {
     weapon_physcannon = { attack = { click = { 2, 3, 5 } }, attack2 = { hold = { 1, 3 } } },
 }
 
--- MW Base guns, by the HL2 effect that fits their ammo.
+-- MW Base and ARC9 guns, by the HL2 effect that fits their ammo.
 local MWB_CLICKS = {
     pistol = { 2, 3, 3, 4 }, magnum = { 2, 4, 6, 8 }, smg = { 2, 4, 5, 5 }, rifle = { 2, 4, 5, 6 }, shotgun = { 2, 4, 6, 7 },
     crossbow = { 2, 4, 5, 5 }, rocket = { 2, 5, 6, 8 }, launcher = { 2, 5, 6, 7 },
@@ -102,7 +102,30 @@ local function mwbGun( weapon, action )
         weapon:HasFlag( right and "AkimboRightHeld" or "AkimboLeftHeld" ) and weapon:GetCurrentTask() <= 0, right
 end
 
--- Returns the effect and whether the gun is firing.
+local function gunState( weapon, action )
+    if weapon.ARC9 then return weapon:Clip1(), false, ConSuite.IsArc9Split( weapon ) and ConSuite.IsRightGun( action ) end
+    return mwbGun( weapon, action )
+end
+
+local function autoEffect( weapon, kind, rpm )
+    local auto = MWB_AUTOS[kind] or MWB_AUTO
+    local rate = math.Clamp( math.Round( rpm / 60 ), 1, 40 )
+    return { auto = { 2, auto[1], auto[2], rate }, stop = 4, rise = { auto[3], ConSuite.GunRamp( weapon ) or MWB_RAMP } }
+end
+
+-- Both return the effect and whether the gun is firing.
+local function arc9Effect( weapon, kind, action )
+    local split = ConSuite.IsArc9Split( weapon )
+    if action ~= "attack" and not ( split and action == "attack2" ) or weapon.NotAWeapon or weapon:GetSafe()
+        or weapon:GetProcessedValue( "Throwable", true ) or weapon:GetProcessedValue( "PrimaryBash", true ) then return end
+    if weapon:GetCurrentFiremode() < 0 then
+        return autoEffect( weapon, kind, weapon:GetProcessedValue( "RPM" ) or 600 ),
+            ConSuite.IsGunFiring( weapon, split and ConSuite.IsRightGun( action ) ) and weapon:HasAmmoInClip() and not weapon:GetReloading()
+    end
+    if ConSuite.IsArc9Staged( weapon ) then return MWB_STAGED end
+    return { click = MWB_CLICKS[kind] or MWB_CLICKS.rifle }
+end
+
 local function mwbEffect( weapon, kind, action )
     local akimbo = weapon:IsAkimbo()
     if action ~= "attack" and not ( akimbo and action == "attack2" ) then return end
@@ -112,9 +135,7 @@ local function mwbEffect( weapon, kind, action )
     local clip, held = mwbGun( weapon, action )
 
     if primary.Automatic then
-        local auto = MWB_AUTOS[kind] or MWB_AUTO
-        local rate = math.Clamp( math.Round( ( primary.RPM or 600 ) / 60 ), 1, 40 )
-        return { auto = { 2, auto[1], auto[2], rate }, stop = 4, rise = { auto[3], ConSuite.MwbRamp( weapon ) or MWB_RAMP } }, held and clip ~= 0
+        return autoEffect( weapon, kind, primary.RPM or 600 ), held and clip ~= 0
     end
     -- Only these guns move their hammer with the trigger.
     if trigger.PressedAnimation and ( trigger.Time or 0 ) > 0 then return MWB_STAGED end
@@ -141,11 +162,11 @@ local function chooseEffect( ply, id, state, inMenu )
     local weapon = ply:GetActiveWeapon()
     if not IsValid( weapon ) then return OFF end
     local action = GetConVar( "consuite_tap_" .. id ):GetString()
-    local profile, mwb = PROFILES[weapon:GetClass()], ConSuite.MwbEffect( weapon )
-    if mwb and weapon:HasFlag( "Inspecting" ) then return OFF end
+    local profile, kind, isArc9 = PROFILES[weapon:GetClass()], ConSuite.GunEffect( weapon )
+    if kind and ( isArc9 and weapon:GetInspecting() or not isArc9 and weapon:HasFlag( "Inspecting" ) ) then return OFF end
     local effect, firing
-    if mwb then
-        effect, firing = mwbEffect( weapon, mwb, action )
+    if kind then
+        effect, firing = ( isArc9 and arc9Effect or mwbEffect )( weapon, kind, action )
     elseif profile and profile[action] then
         effect = profile[action]
         -- The next shot is far off only while reloading or drawing.
@@ -209,6 +230,45 @@ local function poseHammer( weapon, id, right, share, dry )
     posed[id] = { model, name, animation.Fps / 30 }
 end
 
+-- ARC9 uses the player's viewmodel, whose cycle the engine sets every frame, so ours is set right before drawing.
+-- { weapon, sequence, share (of the pull), speed (cycles per second), cocked (cycle at the shot), from (time the pull went through) }
+local arc9Pose
+
+local function poseArc9( weapon, share )
+    local model = LocalPlayer():GetViewModel()
+    if not IsValid( model ) then return end
+    if not weapon:GetPrimedAttack() and not ConSuite.IsArc9Dry( weapon ) then
+        arc9Pose = nil
+        return
+    end
+    if not arc9Pose or arc9Pose.weapon ~= weapon or arc9Pose.from then
+        local speed = weapon:GetSequenceSpeed()
+        if speed <= 0 then return end
+        arc9Pose = { weapon = weapon, sequence = model:GetSequence(), speed = speed,
+            cocked = math.min( weapon:GetProcessedValue( "TriggerDelayTime" ) * speed, 0.9 ) }
+    end
+    arc9Pose.share = share
+end
+
+-- fired: the pull went through, so the animation carries on from there.
+local function releaseArc9( fired )
+    if fired and arc9Pose then arc9Pose.from = arc9Pose.from or RealTime() else arc9Pose = nil end
+end
+
+hook.Add( "PreDrawViewModels", "ConSuite.Arc9Hammer", function()
+    local pose = arc9Pose
+    if not pose then return end
+    local model = LocalPlayer():GetViewModel()
+    local cycle = pose.from and pose.cocked + ( RealTime() - pose.from ) * pose.speed or pose.cocked * pose.share ^ HAMMER_CURVE
+    if not IsValid( model ) or not IsValid( pose.weapon ) or LocalPlayer():GetActiveWeapon() ~= pose.weapon
+        or model:GetSequence() ~= pose.sequence or cycle >= 1 then
+        arc9Pose = nil
+        return
+    end
+    model:SetCycle( cycle )
+    model:InvalidateBoneCache()
+end )
+
 -- Whether the trigger moves the hammer of this viewmodel now.
 function ConSuite.IsHammerPosed( model )
     for _, pose in pairs( posed ) do
@@ -230,29 +290,46 @@ local function releaseHammer( id, fired )
 end
 
 local lightPulls = {}        -- [true for the right gun of a pair] = true
+local stagedPulls = {}       -- the same, for any pull that has not reached its shot
 
 -- Whether the trigger of a double action gun is pulled too little for its sound.
 function ConSuite.IsLightPull( right ) return lightPulls[right] or false end
 
+function ConSuite.IsStagedPull( right ) return stagedPulls[right] or false end
+
 -- Holds back the shot of double action guns until the trigger is through its resistance.
 local function updateStages( state )
-    local stage = 0
-    lightPulls = {}
+    local stage, arc9 = 0, nil
+    lightPulls, stagedPulls = {}, {}
     for id in pairs( SIDES ) do
         local shot = points[id] and points[id][3]
         local down = bit.band( state.buttons, ConSuite.ButtonBits[id] ) ~= 0
         if not down then broken[id] = nil elseif shot and state[id] >= shot then broken[id] = true end
+        local weapon, clip, held, right
+        if shot then
+            weapon = LocalPlayer():GetActiveWeapon()
+            clip, held, right = gunState( weapon, GetConVar( "consuite_tap_" .. id ):GetString() )
+        end
         if shot and down and not broken[id] then
-            local weapon = LocalPlayer():GetActiveWeapon()
-            local clip, held, right = mwbGun( weapon, GetConVar( "consuite_tap_" .. id ):GetString() )
             local share = math.Clamp( ( state[id] - points[id][1] ) / ( shot - points[id][1] ), 0, 1 )
-            lightPulls[right] = share < SOUND_FROM
+            lightPulls[right], stagedPulls[right] = share < SOUND_FROM, true
             stage = stage + ( lightPulls[right] and 1 or 2 ) * ( right and 3 or 1 )
-            poseHammer( weapon, id, right, share, clip == 0 and held )
+            if weapon.ARC9 then
+                -- A pair shares one viewmodel, which shows the gun whose turn it is.
+                if ConSuite.IsArc9Turn( weapon, right ) then
+                    arc9 = "pull"
+                    poseArc9( weapon, share )
+                end
+            else
+                poseHammer( weapon, id, right, share, clip == 0 and held )
+            end
+        elseif shot and broken[id] and arc9Pose and ConSuite.IsArc9Turn( weapon, right ) then
+            arc9 = arc9 or "fired"
         elseif posed[id] then
             releaseHammer( id, broken[id] )
         end
     end
+    if arc9Pose and arc9 ~= "pull" and not arc9Pose.from then releaseArc9( arc9 == "fired" ) end
     ConSuite.SetTriggerStage( stage )
 end
 

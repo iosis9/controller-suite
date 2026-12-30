@@ -53,6 +53,7 @@ end
 -- `inspect`, `customize`, `underbarrel`   an impulse number or a client function( weapon ); `<name>Stop` is called on release
 -- `customizing`   client, whether the customization menu is open
 -- `can`        [action] = client function( weapon ), whether this weapon has it; without one it always does
+-- `stopsRun`   client function( weapon, action ), whether "attack" or "attack2" ends the run
 -- `close`      client, closes that menu when `customize` does not
 -- ArcCW and TacRP have one state for both, so inspect opens it too. CW 2.0 and M9K have no inspect, M9K no customization.
 local BASES = {
@@ -64,6 +65,7 @@ local BASES = {
         underbarrel = UNDERBARREL,
         can = { underbarrel = function( weapon ) return weapon.Secondary and ( weapon.Secondary.ClipSize or 0 ) > 0 end },
         customizing = function( weapon ) return weapon:HasFlag( "Customizing" ) end,
+        stopsRun = function() return true end,
     },
     {
         match = function( weapon ) return weapon.IsSandSwep end,
@@ -80,6 +82,9 @@ local BASES = {
     },
     {
         match = function( weapon ) return weapon.ARC9 end,
+        stopsRun = function( weapon, action )
+            return action == "attack2" or not weapon.GetProcessedValue or not weapon:GetProcessedValue( "ShootWhileSprint", true )
+        end,
         inspect = function() ARC9.KeyPressed_Inspect = true end, -- lasts while the button is held
         inspectStop = function() ARC9.KeyPressed_Inspect = false end,
         customize = function( weapon )
@@ -197,6 +202,11 @@ local function updateStage( ply, number, cmd )
     end
     if not stage then return end
     local weapon = ply:GetActiveWeapon()
+    if IsValid( weapon ) and weapon.ARC9 and weapon.GetPrimedAttack then
+        ConSuite.HoldArc9( weapon, stage, cmd )
+        for _, side in ipairs( stage ) do side.weapon = weapon end
+        return
+    end
     if not IsValid( weapon ) or not weapon.HandleBind then return end
     playHeldSounds( weapon, stage, cmd )
     for _, side in ipairs( stage ) do side.weapon = weapon end
@@ -266,8 +276,11 @@ function ConSuite.UpdateTacSprint()
     end
 end
 
--- MW Base guns do not aim or shoot while running. The run would come back afterwards.
-function ConSuite.AttackStopsSprint() return activeBase() == BASES[1] end
+-- These guns do not aim or shoot while running. The run would come back afterwards, and ARC9 waits for it to end.
+function ConSuite.AttackStopsSprint( action )
+    local base, weapon = activeBase()
+    return base and base.stopsRun and base.stopsRun( weapon, action ) or false
+end
 
 function ConSuite.HasTacSprint()
     local base, weapon = activeBase()
