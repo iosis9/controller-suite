@@ -96,8 +96,15 @@ local function isSuppressed( name )
     return name:find( "_supp?[_%d]" ) or name:find( "suppress" ) or name:find( "silence" )
 end
 
+-- The trigger that fires the gun on this side.
+local function triggerOf( side )
+    if side == BOTH then return ConSuite.TriggerForAction( "attack" ) end
+    return ConSuite.TriggerForAction( ConSuite.IsRightGun( "attack" ) == ( side == RIGHT ) and "attack" or "attack2" )
+end
+
 local function playShot( weapon, side )
     lastShot[side] = RealTime()
+    ConSuite.KickTrigger( triggerOf( side ) )
     local files = filesOf( base.shot( weapon ) or "" )
     local path, effect = files[math.random( #files )], effectOf( weapon )
     local scale = isSuppressed( path ) and SUPPRESSED or 1

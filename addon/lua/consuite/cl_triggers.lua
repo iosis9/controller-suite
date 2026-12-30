@@ -4,28 +4,32 @@
 local OFF, FEEDBACK, WEAPON, VIBRATION = 0, 1, 2, 3
 
 -- Positions are tenths of the trigger's travel, strengths 1-8.
--- click = { start, stop, strength }: resistance that gives way at `stop`; the shot is fired SHOT_AFTER later.
+-- click = { start, stop, strength, kick }: resistance that gives way at `stop`; the shot is fired SHOT_AFTER later, and
+-- kicks once with that strength.
 -- hold = { start, strength }: steady resistance.
 -- auto = { start, strength, kick, rate }: resistance that gives way at `stop`, then `rate` kicks per second while firing.
 -- rise = { kick, seconds }: the kick an auto effect grows to while firing goes on.
 -- buzz: strength of the impulse trigger while an auto effect is pulled, next to the kicks of the shots.
 -- ammo = "secondary": for impulse triggers, which are quiet when the gun is empty and stronger as the clip empties.
 local SHOT_AFTER = 1.5
+local KICK_DELAY = 0.04      -- seconds from the shot to its kick
+local KICK_TIME = 0.1        -- seconds
+local KICK_RATE = 15         -- per second; KICK_TIME holds one whole kick
 local PROFILES = {
-    weapon_pistol = { attack = { click = { 2, 3, 3 } } },
-    weapon_357 = { attack = { click = { 2, 5, 7 } } },
-    weapon_smg1 = { attack = { auto = { 2, 6, 4, 13 }, stop = 4, rise = { 8, ConSuite.FireRamp.smg }, buzz = 2 }, attack2 = { click = { 2, 5, 6 }, ammo = "secondary" } },
-    weapon_ar2 = { attack = { auto = { 2, 7, 4, 10 }, stop = 4, rise = { 8, ConSuite.FireRamp.rifle }, buzz = 3 }, attack2 = { click = { 2, 6, 8 }, ammo = "secondary" } },
-    weapon_shotgun = { attack = { click = { 2, 4, 6 } }, attack2 = { click = { 2, 5, 8 } } },
-    weapon_crossbow = { attack = { click = { 2, 4, 5 } } },
-    weapon_rpg = { attack = { click = { 2, 5, 6 } } },
+    weapon_pistol = { attack = { click = { 2, 3, 3, 4 } } },
+    weapon_357 = { attack = { click = { 2, 5, 7, 8 } } },
+    weapon_smg1 = { attack = { auto = { 2, 6, 4, 13 }, stop = 4, rise = { 8, ConSuite.FireRamp.smg }, buzz = 2 }, attack2 = { click = { 2, 5, 6, 7 }, ammo = "secondary" } },
+    weapon_ar2 = { attack = { auto = { 2, 7, 4, 10 }, stop = 4, rise = { 8, ConSuite.FireRamp.rifle }, buzz = 3 }, attack2 = { click = { 2, 6, 8, 8 }, ammo = "secondary" } },
+    weapon_shotgun = { attack = { click = { 2, 4, 6, 7 } }, attack2 = { click = { 2, 5, 8, 8 } } },
+    weapon_crossbow = { attack = { click = { 2, 4, 5, 5 } } },
+    weapon_rpg = { attack = { click = { 2, 5, 6, 8 } } },
     weapon_physcannon = { attack = { click = { 2, 3, 5 } }, attack2 = { hold = { 1, 3 } } },
 }
 
 -- MW Base guns, by the HL2 effect that fits their ammo.
 local MWB_CLICKS = {
-    pistol = { 2, 3, 3 }, magnum = { 2, 4, 6 }, smg = { 2, 4, 5 }, rifle = { 2, 4, 5 }, shotgun = { 2, 4, 6 },
-    crossbow = { 2, 4, 5 }, rocket = { 2, 5, 6 }, launcher = { 2, 5, 6 },
+    pistol = { 2, 3, 3, 4 }, magnum = { 2, 4, 6, 8 }, smg = { 2, 4, 5, 5 }, rifle = { 2, 4, 5, 6 }, shotgun = { 2, 4, 6, 7 },
+    crossbow = { 2, 4, 5, 5 }, rocket = { 2, 5, 6, 8 }, launcher = { 2, 5, 6, 7 },
 }
 -- { strength, first kick, last kick }. The rate and the time between the kicks come from the gun.
 local MWB_AUTOS = {
@@ -34,9 +38,9 @@ local MWB_AUTOS = {
 local MWB_AUTO = { 6, 6, 8 }
 local MWB_RAMP = 2           -- seconds between first and last kick for guns without a magazine
 -- Double action: the hammer follows the trigger through the resistance, and the shot comes at its end.
-local MWB_STAGED = { click = { 2, 6, 7 }, staged = true }
+local MWB_STAGED = { click = { 2, 6, 7, 8 }, staged = true }
 local HAMMER_CURVE = 1.6     -- 1 moves the hammer evenly with the trigger, more starts slower and ends faster
-local SOUND_FROM = 0.6       -- share of the pull after which the gun plays its trigger sound
+local SOUND_FROM = 0.95      -- share of the pull after which the gun plays its trigger sound
 local STAGE_FROM = 0.05      -- trigger travel into the resistance that starts the pull
 
 local SIDES = { lt = false, rt = true } -- value: the right one
@@ -44,6 +48,7 @@ local sent = {}              -- [button id] = effect the pad has now
 local points = {}            -- [button id] = { press, release, travel at which a double action gun fires }
 local sentSlot
 local firingSince = {}       -- [button id] = time
+local kicks = {}             -- [button id] = { weapon, start and end time of its kick }
 
 -- Impulse triggers of Xbox One and Series pads: one motor in each trigger, strength 0..1.
 -- The motors are kept alive with a duration, so they stop by themselves if updates stop.
@@ -116,6 +121,17 @@ local function mwbEffect( weapon, kind, action )
     return { click = MWB_CLICKS[kind] or MWB_CLICKS.rifle }
 end
 
+-- Call when a shot was fired. trigger: "lt", "rt", "both" or nil. Only effects with a click have this kick.
+function ConSuite.KickTrigger( trigger )
+    for id in pairs( SIDES ) do
+        if trigger == id or trigger == "both" then
+            local start = RealTime() + KICK_DELAY
+            kicks[id] = { LocalPlayer():GetActiveWeapon(), start, start + KICK_TIME }
+        end
+    end
+end
+
+-- Returns the mode, its three values, whether the pull is staged and the strength of a kick going on.
 local function chooseEffect( ply, id, state, inMenu )
     -- Kept only while firing goes on, so an empty clip, a reload or another weapon starts the kicks over.
     local since = firingSince[id]
@@ -126,6 +142,7 @@ local function chooseEffect( ply, id, state, inMenu )
     if not IsValid( weapon ) then return OFF end
     local action = GetConVar( "consuite_tap_" .. id ):GetString()
     local profile, mwb = PROFILES[weapon:GetClass()], ConSuite.MwbEffect( weapon )
+    if mwb and weapon:HasFlag( "Inspecting" ) then return OFF end
     local effect, firing
     if mwb then
         effect, firing = mwbEffect( weapon, mwb, action )
@@ -136,7 +153,12 @@ local function chooseEffect( ply, id, state, inMenu )
     end
     if not effect then return OFF end
 
-    if effect.click then return WEAPON, effect.click[1], effect.click[2], strength( effect.click[3] ), effect.staged end
+    if effect.click then
+        local start, stop, resistance, force = unpack( effect.click )
+        local kick = kicks[id]
+        local kicking = kick and force and kick[1] == weapon and RealTime() >= kick[2] and RealTime() < kick[3]
+        return WEAPON, start, stop, strength( resistance ), effect.staged, kicking and strength( force ) or nil
+    end
     if effect.hold then return FEEDBACK, effect.hold[1], strength( effect.hold[2] ), 0 end
     local auto = effect.auto
     if firing and bit.band( state.buttons, ConSuite.ButtonBits[id] ) ~= 0 then
@@ -148,12 +170,18 @@ local function chooseEffect( ply, id, state, inMenu )
     return WEAPON, auto[1], effect.stop, strength( auto[2] )
 end
 
-local function send( slot, id, mode, a, b, c, staged )
+-- A kick takes the place of the resistance for a moment. The trigger points stay.
+local function send( slot, id, mode, a, b, c, staged, kick )
     a, b, c = a or 0, b or 0, c or 0
-    local key = mode .. " " .. a .. " " .. b .. " " .. c .. ( staged and " staged" or "" )
+    local key = mode .. " " .. a .. " " .. b .. " " .. c .. ( staged and " staged" or "" ) .. ( kick and " kick " .. kick or "" )
     if sent[id] == key then return end
     sent[id] = key
-    local ok = consuite.SetTrigger( slot, SIDES[id], mode, a, b, c )
+    local ok
+    if kick then
+        ok = consuite.SetTrigger( slot, SIDES[id], VIBRATION, a, kick, KICK_RATE )
+    else
+        ok = consuite.SetTrigger( slot, SIDES[id], mode, a, b, c )
+    end
     -- The shot comes after the resistance has given way, and the next one needs the trigger back at its start.
     points[id] = nil
     if not ok or mode ~= WEAPON then return end

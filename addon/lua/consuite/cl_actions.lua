@@ -119,13 +119,16 @@ local DOUBLE_TAP = 0.5       -- seconds between two presses of sprint
 local STICK_CLICK = 0.25     -- seconds the stick may slip after a press of sprint
 local lastSprint, sprintPressed = -1, -1
 
--- The second of two quick presses starts tactical sprint and keeps the sprint on.
+-- A press while the sprint toggle is on, or the second of two quick presses, starts tactical sprint. With a weapon that
+-- has it the press never turns the sprint off; letting go of the stick, aiming or shooting does.
 local function isTacSprint( action )
     if action.id ~= "sprint" then return false end
     local now = RealTime()
-    local started = now - lastSprint < DOUBLE_TAP and ConSuite.StartTacSprint()
+    -- MW Base holds the breath with the run key while aiming.
+    local running = toggled.sprint and not ( held.attack or held.attack2 or toggled.attack2 )
+    local started = ( running or now - lastSprint < DOUBLE_TAP ) and ConSuite.StartTacSprint()
     lastSprint, sprintPressed = started and -1 or now, now
-    return started
+    return started or running and ConSuite.HasTacSprint()
 end
 
 local function press( action )
@@ -138,6 +141,7 @@ local function press( action )
         end
         latched = bit.bor( latched, action.key )
         if action.id == "jump" then toggled.duck = nil end
+        if ( action.id == "attack" or action.id == "attack2" ) and ConSuite.AttackStopsSprint() then toggled.sprint = nil end
     elseif action.impulse then
         impulse = action.impulse
     elseif action.command then

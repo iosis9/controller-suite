@@ -89,7 +89,7 @@ Order: M9K, ARC9 (including a `sinput` shim), TacRP, ArcCW, MWB, Sandstorm, CW 2
 
 MW Base:
 
-- Tactical sprint on a double tap of the run button. Done, tested in singleplayer.
+- Tactical sprint on a double tap of the run button, or one press while running. Done, tested in singleplayer.
 
 ### Vehicles
 

@@ -266,12 +266,18 @@ function ConSuite.UpdateTacSprint()
     end
 end
 
--- Returns false when the weapon has no tactical sprint or the player does not run forward.
-function ConSuite.StartTacSprint()
+-- MW Base guns do not aim or shoot while running. The run would come back afterwards.
+function ConSuite.AttackStopsSprint() return activeBase() == BASES[1] end
+
+function ConSuite.HasTacSprint()
     local base, weapon = activeBase()
     local convar = GetConVar( TAC_CONVAR )
-    if base ~= BASES[1] or not convar or convar:GetInt() == OFF or not weapon:GetAnimation( "Super_Sprint_In" )
-        or not ConSuite.MovedForward() then return false end
+    return base == BASES[1] and convar ~= nil and convar:GetInt() ~= OFF and weapon:GetAnimation( "Super_Sprint_In" ) ~= nil
+end
+
+-- Returns false when the weapon has no tactical sprint or the player does not run forward.
+function ConSuite.StartTacSprint()
+    if not ConSuite.HasTacSprint() or not ConSuite.MovedForward() then return false end
     queued = TAC_SPRINT
     return true
 end

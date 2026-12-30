@@ -181,6 +181,7 @@ local function fireOneRound( effects, trigger )
     if RealTime() - lastOneRound < ONE_ROUND_LOCKOUT then return end
     lastOneRound = RealTime()
     ConSuite.PlayEffect( effects.fire, nil, nil, trigger )
+    ConSuite.KickTrigger( trigger )
 end
 
 -- Reload sounds by view model activity: share of the animation at which each starts, sound script name.
@@ -286,9 +287,13 @@ local function watchWeapon()
                 local trigger = primary
                 if double then trigger = primary and secondary and "both" or primary or secondary end
                 ConSuite.PlayEffect( double or effects.fire, nil, nil, trigger )
+                ConSuite.KickTrigger( trigger )
             end
         end
-        if alt < last.alt then ConSuite.PlayEffect( effects.alt, nil, nil, secondary ) end
+        if alt < last.alt then
+            ConSuite.PlayEffect( effects.alt, nil, nil, secondary )
+            ConSuite.KickTrigger( secondary )
+        end
         -- A repeated animation starts over; the cycle also wavers slightly near its end.
         if sequence ~= last.sequence or cycle < last.cycle and cycle < 0.5 then
             local activity = IsValid( model ) and model:GetSequenceActivity( sequence ) or -1
